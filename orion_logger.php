@@ -5,8 +5,8 @@ defined('BASEPATH') or exit('No direct script access allowed');
 Module Name: Orion Logger
 Description: Forwards PHP errors, warnings, and Perfex CRM hook events to the Orion centralized logging platform.
 Version: 1.0.0
-Module URI: https://github.com/tipicode/orion
-Author: Tipicode
+Module URI: https://github.com/TipiCode/PFX-Orion
+Author: tipi(code)
 Requires at least: 3.0.0
 */
 
