@@ -30,7 +30,7 @@ function orion_logger_activation(): void
         'orion_logger_environment'    => 'production',
         'orion_logger_capture_errors' => '1',
         'orion_logger_capture_hooks'  => '1',
-        'orion_logger_min_level'      => 'Warning',
+        'orion_logger_min_level'      => 'Information',
     ];
 
     foreach ($defaults as $key => $value) {
@@ -52,13 +52,13 @@ hooks()->add_action('admin_init', 'orion_logger_admin_init');
 
 function orion_logger_admin_init(): void
 {
-    // Register the settings menu item under Admin → Setup
-    add_sidebar_menu_item([
-        'slug'     => 'orion-logger',
+    $CI = &get_instance();
+    $CI->app_menu->add_setup_menu_item('orion_logger', [
         'name'     => _l('orion_logger'),
         'icon'     => 'fa fa-satellite-dish',
         'position' => 60,
         'href'     => admin_url('orion_logger/settings'),
+        'badge'    => [],
     ]);
 
     orion_logger_boot();
@@ -70,7 +70,7 @@ function orion_logger_admin_init(): void
 function orion_logger_boot(): void
 {
     $CI = &get_instance();
-    $CI->load->library('orion_logger/Orion_logger');
+    $CI->load->library('orion_logger/Orion_logger_lib');
 
     // PHP error / warning capture
     if (get_option('orion_logger_capture_errors') == '1') {
@@ -102,10 +102,10 @@ if (!function_exists('orion_log')) {
         ?string $exception = null
     ): void {
         $CI = &get_instance();
-        if (!isset($CI->orion_logger)) {
-            $CI->load->library('orion_logger/Orion_logger');
+        if (!isset($CI->orion_logger_lib)) {
+            $CI->load->library('orion_logger/Orion_logger_lib');
         }
-        $CI->orion_logger->log($message, $level, $sourceContext, $exception);
+        $CI->orion_logger_lib->log($message, $level, $sourceContext, $exception);
     }
 }
 
@@ -121,8 +121,8 @@ function orion_logger_register_error_handlers(): void
         }
 
         $CI = &get_instance();
-        $level = Orion_logger::phpErrnoToLevel($errno);
-        $CI->orion_logger->log(
+        $level = Orion_logger_lib::phpErrnoToLevel($errno);
+        $CI->orion_logger_lib->log(
             $errstr,
             $level,
             'Perfex.PHP',
@@ -135,7 +135,7 @@ function orion_logger_register_error_handlers(): void
 
     set_exception_handler(function (Throwable $e): void {
         $CI = &get_instance();
-        $CI->orion_logger->log(
+        $CI->orion_logger_lib->log(
             get_class($e) . ': ' . $e->getMessage(),
             'Critical',
             'Perfex.Exception',
@@ -150,66 +150,60 @@ function orion_logger_register_error_handlers(): void
 function orion_logger_register_hook_listeners(): void
 {
     // Clients
-    hooks()->add_action('after_client_saved', 'orion_logger_on_client_saved');
+    hooks()->add_action('after_client_created',      'orion_logger_on_client_created');
 
     // Leads
-    hooks()->add_action('lead_converted', 'orion_logger_on_lead_converted');
+    hooks()->add_action('lead_converted_to_customer', 'orion_logger_on_lead_converted');
 
     // Invoices
     hooks()->add_action('after_invoice_added', 'orion_logger_on_invoice_added');
-    hooks()->add_action('invoice_paid',         'orion_logger_on_invoice_paid');
 
     // Estimates
-    hooks()->add_action('after_estimate_added',    'orion_logger_on_estimate_added');
-    hooks()->add_action('estimate_accepted',        'orion_logger_on_estimate_accepted');
-    hooks()->add_action('estimate_declined',        'orion_logger_on_estimate_declined');
+    hooks()->add_action('after_estimate_added', 'orion_logger_on_estimate_added');
+    hooks()->add_action('estimate_accepted',    'orion_logger_on_estimate_accepted');
+    hooks()->add_action('estimate_declined',    'orion_logger_on_estimate_declined');
 
     // Payments
-    hooks()->add_action('payment_recorded',     'orion_logger_on_payment_recorded');
+    hooks()->add_action('after_payment_added', 'orion_logger_on_payment_added');
 
     // Projects
-    hooks()->add_action('project_created',      'orion_logger_on_project_created');
+    hooks()->add_action('after_add_project', 'orion_logger_on_project_added');
 
     // Tasks
-    hooks()->add_action('task_status_changed',  'orion_logger_on_task_status_changed');
+    hooks()->add_action('task_status_changed', 'orion_logger_on_task_status_changed');
 
     // Tickets
-    hooks()->add_action('ticket_created',       'orion_logger_on_ticket_created');
-    hooks()->add_action('ticket_status_changed','orion_logger_on_ticket_status_changed');
+    hooks()->add_action('ticket_created',            'orion_logger_on_ticket_created');
+    hooks()->add_action('after_ticket_status_changed', 'orion_logger_on_ticket_status_changed');
 }
 
 // ── Client ──────────────────────────────────────
-function orion_logger_on_client_saved(int $clientId): void
+function orion_logger_on_client_created(array $data): void
 {
-    orion_log("Client saved (ID: {$clientId})", 'Info', 'Perfex.Clients');
+    orion_log("Client created (ID: {$data['id']})", 'Information', 'Perfex.Clients');
 }
 
 // ── Lead ────────────────────────────────────────
-function orion_logger_on_lead_converted(int $leadId): void
+function orion_logger_on_lead_converted(array $data): void
 {
-    orion_log("Lead converted to client (Lead ID: {$leadId})", 'Info', 'Perfex.Leads');
+    orion_log("Lead converted to client (Lead ID: {$data['lead_id']}, Client ID: {$data['customer_id']})", 'Information', 'Perfex.Leads');
 }
 
 // ── Invoices ────────────────────────────────────
 function orion_logger_on_invoice_added(int $invoiceId): void
 {
-    orion_log("Invoice created (ID: {$invoiceId})", 'Info', 'Perfex.Invoices');
-}
-
-function orion_logger_on_invoice_paid(int $invoiceId): void
-{
-    orion_log("Invoice marked paid (ID: {$invoiceId})", 'Info', 'Perfex.Invoices');
+    orion_log("Invoice created (ID: {$invoiceId})", 'Information', 'Perfex.Invoices');
 }
 
 // ── Estimates ───────────────────────────────────
 function orion_logger_on_estimate_added(int $estimateId): void
 {
-    orion_log("Estimate created (ID: {$estimateId})", 'Info', 'Perfex.Estimates');
+    orion_log("Estimate created (ID: {$estimateId})", 'Information', 'Perfex.Estimates');
 }
 
 function orion_logger_on_estimate_accepted(int $estimateId): void
 {
-    orion_log("Estimate accepted (ID: {$estimateId})", 'Info', 'Perfex.Estimates');
+    orion_log("Estimate accepted (ID: {$estimateId})", 'Information', 'Perfex.Estimates');
 }
 
 function orion_logger_on_estimate_declined(int $estimateId): void
@@ -218,15 +212,15 @@ function orion_logger_on_estimate_declined(int $estimateId): void
 }
 
 // ── Payments ────────────────────────────────────
-function orion_logger_on_payment_recorded(int $paymentId): void
+function orion_logger_on_payment_added(int $paymentId): void
 {
-    orion_log("Payment recorded (ID: {$paymentId})", 'Info', 'Perfex.Payments');
+    orion_log("Payment recorded (ID: {$paymentId})", 'Information', 'Perfex.Payments');
 }
 
 // ── Projects ────────────────────────────────────
-function orion_logger_on_project_created(int $projectId): void
+function orion_logger_on_project_added(int $projectId): void
 {
-    orion_log("Project created (ID: {$projectId})", 'Info', 'Perfex.Projects');
+    orion_log("Project created (ID: {$projectId})", 'Information', 'Perfex.Projects');
 }
 
 // ── Tasks ───────────────────────────────────────
@@ -234,7 +228,7 @@ function orion_logger_on_task_status_changed(array $data): void
 {
     orion_log(
         "Task status changed to {$data['status']} (Task ID: {$data['task_id']})",
-        'Info',
+        'Information',
         'Perfex.Tasks'
     );
 }
@@ -242,14 +236,14 @@ function orion_logger_on_task_status_changed(array $data): void
 // ── Tickets ─────────────────────────────────────
 function orion_logger_on_ticket_created(int $ticketId): void
 {
-    orion_log("Support ticket created (ID: {$ticketId})", 'Info', 'Perfex.Tickets');
+    orion_log("Support ticket created (ID: {$ticketId})", 'Information', 'Perfex.Tickets');
 }
 
 function orion_logger_on_ticket_status_changed(array $data): void
 {
     orion_log(
-        "Ticket status changed to {$data['status']} (Ticket ID: {$data['ticketid']})",
-        'Info',
+        "Ticket status changed to {$data['status']} (Ticket ID: {$data['id']})",
+        'Information',
         'Perfex.Tickets'
     );
 }

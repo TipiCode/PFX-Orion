@@ -73,7 +73,7 @@
               </label>
               <?php
               $currentLevel = get_option('orion_logger_min_level') ?: 'Warning';
-              $levels = ['Debug', 'Info', 'Warning', 'Error', 'Critical'];
+              $levels = ['Debug', 'Information', 'Warning', 'Error', 'Critical'];
               ?>
               <select class="form-control" id="orion_logger_min_level" name="orion_logger_min_level">
                 <?php foreach ($levels as $lvl): ?>

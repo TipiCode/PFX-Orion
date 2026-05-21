@@ -6,7 +6,7 @@ class Orion_logger extends AdminController
     public function __construct()
     {
         parent::__construct();
-        $this->load->library('orion_logger/Orion_logger', [], 'orion_logger_lib');
+        $this->load->library('orion_logger/Orion_logger_lib');
     }
 
     /**
